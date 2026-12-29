@@ -1,0 +1,58 @@
+name: build-unsigned-ipa
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    # GitHub 提供的 macOS 机器，公开仓库免费
+    runs-on: macos-14
+    timeout-minutes: 40
+
+    steps:
+      - name: 取代码
+        uses: actions/checkout@v4
+
+      - name: 装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 生成 Xcode 工程
+        run: xcodegen generate
+
+      - name: Xcode 版本
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep iphoneos
+
+      - name: 编译（设备版、不签名）
+        run: |
+          xcodebuild \
+            -project SaoJia.xcodeproj \
+            -scheme SaoJia \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: 打成未签名 IPA
+        run: |
+          APP="build/Build/Products/Release-iphoneos/SaoJia.app"
+          ls -la "$APP"
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out
+          zip -qry SaoJia-unsigned.ipa Payload
+          ls -lh SaoJia-unsigned.ipa
+
+      - name: 传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: SaoJia-unsigned-ipa
+          path: out/SaoJia-unsigned.ipa
+          retention-days: 30
