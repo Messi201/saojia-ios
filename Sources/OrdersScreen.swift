@@ -17,7 +17,7 @@ struct OrdersScreen: View {
     }
 
     var body: some View {
-        NavigationStack {
+        Group {
             VStack(spacing: 10) {
                 searchBar
                 content

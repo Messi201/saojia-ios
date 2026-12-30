@@ -17,8 +17,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xiaomaibu.saojia
         PRODUCT_NAME: SaoJia
-        MARKETING_VERSION: "5.0"
-        CURRENT_PROJECT_VERSION: "5"
+        MARKETING_VERSION: "5.1"
+        CURRENT_PROJECT_VERSION: "6"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: 扫价
         INFOPLIST_KEY_NSCameraUsageDescription: 扫码收银要开摄像头，用来识别商品条码

@@ -19,7 +19,7 @@ struct ReconScreen: View {
     private let reasons = ["扫错了", "抹零", "熟客少收", "退过钱", "平台扣点", "算错了"]
 
     var body: some View {
-        NavigationStack {
+        Group {
             ScrollView {
                 VStack(spacing: 14) {
                     HStack {

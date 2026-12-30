@@ -15,7 +15,7 @@ struct ReplenScreen: View {
     }
 
     var body: some View {
-        NavigationStack {
+        Group {
             VStack(spacing: 10) {
                 Picker("", selection: $tab) {
                     Text("还没到货 \(waiting.count)").tag(0)

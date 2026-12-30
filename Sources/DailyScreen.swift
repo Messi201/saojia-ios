@@ -44,7 +44,7 @@ struct DailyScreen: View {
     }
 
     var body: some View {
-        NavigationStack {
+        Group {
             ScrollView {
                 VStack(spacing: 14) {
                     HStack {

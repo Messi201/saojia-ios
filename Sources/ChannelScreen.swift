@@ -26,7 +26,7 @@ struct ChannelScreen: View {
     }
 
     var body: some View {
-        NavigationStack {
+        Group {
             VStack(spacing: 10) {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(C.sub)

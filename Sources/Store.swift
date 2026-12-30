@@ -415,6 +415,221 @@ final class Store: ObservableObject {
     var productCount: Int { products.count }
     var orderCount: Int { orders.count }
 
+
+    // MARK: - 报表要的数（跟安卓 U/Store 一个口径）
+
+    /// 销售额、毛利、按进价算的件数、没进价的件数
+    func profit(from: Date, to: Date) -> (revenue: Double, gain: Double, costPieces: Int, noCostPieces: Int) {
+        var rev = 0.0, gain = 0.0
+        var cp = 0, np = 0
+        for o in orders where o.at >= from && o.at <= to {
+            rev += o.total
+            for it in o.items {
+                if let c = cost[it.c] {
+                    gain += (it.p - c) * Double(it.q)
+                    cp += it.q
+                } else {
+                    np += it.q
+                }
+            }
+        }
+        return (Money.round2(rev), Money.round2(gain), cp, np)
+    }
+
+    /// 库里压着的货：几种、几件、按售价能卖多少钱、有几种没填进价
+    var stockWorth: (kinds: Int, pieces: Int, atPrice: Double, missingKinds: Int) {
+        var kinds = 0, pieces = 0, atPrice = 0.0, missing = 0
+        for p in products {
+            let n = stockOf(p.code)
+            guard n > 0 else { continue }
+            kinds += 1
+            pieces += n
+            atPrice += priceOfProduct(p) * Double(n)
+            if cost[p.code] == nil { missing += 1 }
+        }
+        return (kinds, pieces, Money.round2(atPrice), missing)
+    }
+
+    func lowCount() -> Int {
+        products.filter { stockOf($0.code) <= lowThreshold }.count
+    }
+
+    /// 近 7 天分时段卖了多少钱（安卓的 6 个时段）
+    func hourBands() -> [(label: String, money: Double, count: Int)] {
+        let cal = Calendar.current
+        let from = cal.date(byAdding: .day, value: -7, to: Date()) ?? Date()
+        let labels = ["6-9 点", "9-11 点", "11-14 点", "14-17 点", "17-20 点", "20 点后"]
+        var money = [Double](repeating: 0, count: 6)
+        var cnt = [Int](repeating: 0, count: 6)
+        for o in orders where o.at >= from {
+            let h = cal.component(.hour, from: o.at)
+            let i: Int
+            switch h {
+            case 6..<9: i = 0
+            case 9..<11: i = 1
+            case 11..<14: i = 2
+            case 14..<17: i = 3
+            case 17..<20: i = 4
+            default: i = 5
+            }
+            money[i] += o.total
+            cnt[i] += 1
+        }
+        return (0..<6).map { (labels[$0], Money.round2(money[$0]), cnt[$0]) }
+    }
+
+    /// 商品排行：卖了多少件、多少钱
+    func rank(from: Date, to: Date) -> [(name: String, qty: Int, money: Double)] {
+        var m: [String: (Int, Double)] = [:]
+        for o in orders where o.at >= from && o.at <= to {
+            for it in o.items {
+                var cur = m[it.n] ?? (0, 0.0)
+                cur.0 += it.q
+                cur.1 += it.p * Double(it.q)
+                m[it.n] = cur
+            }
+        }
+        return m.map { (name: $0.key, qty: $0.value.0, money: Money.round2($0.value.1)) }
+            .sorted { $0.money > $1.money }
+    }
+
+    /// 一件货是哪天卖的、卖在哪几单
+    func history(of code: String) -> [(at: Date, qty: Int, money: Double, no: String)] {
+        var out: [(Date, Int, Double, String)] = []
+        for o in orders.sorted(by: { $0.at > $1.at }) {
+            for it in o.items where it.c == code {
+                out.append((o.at, it.q, Money.round2(it.p * Double(it.q)), o.noText))
+            }
+        }
+        return out
+    }
+
+    // MARK: - 从安卓导数据（saojia_store 那一份 json）
+
+    func importAndroid(_ data: Data) -> (ok: Bool, msg: String) {
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return (false, "这个文件不是安卓账本")
+        }
+        let src = (root["saojia_store"] as? [String: Any]) ?? root
+        var cntGoods = 0, cntOrders = 0, cntRecon = 0
+
+        if let cat = src["catalog"] as? [[String: Any]] {
+            var list: [Prod] = []
+            var seen = Set<String>()
+            for it in cat {
+                guard let code = it["code"] as? String, let name = it["name"] as? String else { continue }
+                let c = Store.norm(code)
+                guard !c.isEmpty, !seen.contains(c) else { continue }
+                seen.insert(c)
+                var price = 0.0
+                if let d = it["price"] as? Double { price = d }
+                else if let t = it["price"] as? String { price = Double(t) ?? 0 }
+                list.append(Prod(code: c, name: name, price: price))
+                cntGoods += 1
+            }
+            if !list.isEmpty {
+                list.sort { $0.name < $1.name }
+                products = list
+            }
+        }
+
+        if let st = src["stock"] as? [String: Any] {
+            var m: [String: Int] = [:]
+            for (k, v) in st {
+                if let n = v as? Int { m[k] = n }
+                else if let d = v as? Double { m[k] = Int(d) }
+                else if let t = v as? String, let n = Int(t) { m[k] = n }
+            }
+            stock = m
+        }
+        if let pr = src["price"] as? [String: Any] {
+            var m: [String: Double] = [:]
+            for (k, v) in pr {
+                if let d = v as? Double, d > 0 { m[k] = Money.round2(d) }
+                else if let t = v as? String, let d = Double(t), d > 0 { m[k] = Money.round2(d) }
+            }
+            priceOverride = m
+        }
+        if let cs = src["cost"] as? [String: Any] {
+            var m: [String: Double] = [:]
+            for (k, v) in cs {
+                if let d = v as? Double, d > 0 { m[k] = Money.round2(d) }
+                else if let t = v as? String, let d = Double(t), d > 0 { m[k] = Money.round2(d) }
+            }
+            cost = m
+        }
+        if let arr = src["orders"] as? [[String: Any]] {
+            var list: [Order] = []
+            for o in arr {
+                let atMs = o["at"] as? Double ?? Double(o["at"] as? Int ?? 0)
+                guard atMs > 0 else { continue }
+                let items = (o["items"] as? [[String: Any]]) ?? []
+                var ol: [OrderItem] = []
+                for it in items {
+                    let c = it["c"] as? String ?? ""
+                    let n = it["n"] as? String ?? ""
+                    let q = it["q"] as? Int ?? 1
+                    let p = it["p"] as? Double ?? Double(it["p"] as? String ?? "") ?? 0
+                    ol.append(OrderItem(c: c, n: n, q: q, p: p))
+                }
+                let payRaw = o["pay"] as? String ?? "sqb"
+                let pay: Pay = (payRaw == "cash") ? .cash : .sqb
+                let order = Order(at: Date(timeIntervalSince1970: atMs / 1000.0),
+                                  count: o["count"] as? Int ?? ol.reduce(0) { $0 + $1.q },
+                                  total: o["total"] as? Double ?? 0,
+                                  items: ol,
+                                  ext: (o["x"] as? Bool) ?? false,
+                                  no: o["no"] as? String,
+                                  room: o["room"] as? String,
+                                  manual: (o["m"] as? Bool) ?? false,
+                                  cutStock: (o["cs"] as? Bool) ?? true,
+                                  pay: pay,
+                                  paid: o["paid"] as? Double ?? 0,
+                                  why: o["why"] as? String)
+                list.append(order)
+            }
+            orders = Array(list.sorted { $0.at < $1.at }.suffix(500))
+            cntOrders = orders.count
+        }
+        if let arr = src["recon"] as? [[String: Any]] {
+            var rl: [Recon] = []
+            for r in arr {
+                guard let d = r["d"] as? String else { continue }
+                let atMs = r["t"] as? Double ?? 0
+                rl.append(Recon(day: d,
+                                at: Date(timeIntervalSince1970: atMs / 1000.0),
+                                shouldSqb: r["as"] as? Double ?? 0,
+                                shouldCash: r["ac"] as? Double ?? 0,
+                                realSqb: r["rs"] as? Double ?? 0,
+                                realCash: r["rc"] as? Double ?? 0,
+                                reason: r["why"] as? String))
+            }
+            recon = Array(rl.sorted { $0.day > $1.day }.prefix(90))
+            cntRecon = recon.count
+        }
+        if let cn = src["chan2"] as? [String: Any] {
+            var m: [String: [Chan]] = [:]
+            for (code, v) in cn {
+                guard let obj = v as? [String: Any], let arr = obj["c"] as? [[String: Any]] else { continue }
+                var list: [Chan] = []
+                for c in arr {
+                    list.append(Chan(name: c["n"] as? String ?? "",
+                                     packPrice: c["p"] as? Double ?? 0,
+                                     qty: max(1, c["q"] as? Int ?? 1),
+                                     unit: (c["u"] as? String) ?? "件",
+                                     days: c["d"] as? Int ?? 0))
+                }
+                if !list.isEmpty { m[code] = list }
+            }
+            chans = m
+        }
+        if let aw = src["awaiting"] as? [String] { awaiting = Set(aw) }
+        if let s2 = src["seq"] as? Int { seq = max(1, s2) }
+        save()
+        let msg = "货 \(cntGoods) 条 · 单 \(cntOrders) 笔 · 对账 \(cntRecon) 天"
+        return (true, msg)
+    }
+
     // MARK: - 管理密码（退单/删单/清账本前要）
 
     var hasAdminPwd: Bool { !adminPwd.isEmpty }

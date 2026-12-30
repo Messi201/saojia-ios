@@ -24,7 +24,7 @@ struct PriceScreen: View {
     private var changed: Int { store.products.filter { store.hasPriceOverride($0.code) }.count }
 
     var body: some View {
-        NavigationStack {
+        Group {
             VStack(spacing: 10) {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(C.sub)
