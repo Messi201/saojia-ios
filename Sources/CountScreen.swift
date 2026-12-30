@@ -10,7 +10,7 @@ struct CountScreen: View {
 
     private var codes: [String] {
         counted.keys.sorted { a, b in
-            (store.product(a)?.name ?? a) < (store.product(b)?.name ?? b)
+            (store.product(code: a)?.name ?? a) < (store.product(code: b)?.name ?? b)
         }
     }
 
@@ -62,7 +62,7 @@ struct CountScreen: View {
                             let real = counted[c] ?? 0
                             HStack(spacing: 10) {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(store.product(c)?.name ?? c)
+                                    Text(store.product(code: c)?.name ?? c)
                                         .font(.system(size: 15, weight: .medium))
                                         .foregroundStyle(C.ink)
                                         .lineLimit(1)
@@ -121,7 +121,7 @@ struct CountScreen: View {
                             askApply = true
                         }
                     } label: {
-                        Text("按实盘改账" + (diffCount > 0 ? "（" + String(diffCount) + " 种）" : ""))
+                        Text(applyLabel)
                     }
                     .buttonStyle(GhostButtonStyle())
                 }
@@ -150,7 +150,7 @@ struct CountScreen: View {
                 let c = Store.norm(code)
                 counted[c, default: 0] += 1
                 Feedback.hit()
-                if store.product(c) == nil {
+                if store.product(code: c) == nil {
                     toast = "这个条码价签里还没有"
                 }
             }
@@ -161,6 +161,13 @@ struct CountScreen: View {
         } message: {
             Text("这 " + String(diffCount) + " 种商品的库存会改成实盘数，改完库存就是真数了。")
         }
+    }
+
+    private var applyLabel: String {
+        if diffCount > 0 {
+            return "按实盘改账（" + String(diffCount) + " 种）"
+        }
+        return "按实盘改账"
     }
 
     private func mini(_ title: String, _ value: String) -> some View {

@@ -65,7 +65,7 @@ struct ExtScreen: View {
 
             if !rows.isEmpty {
                 HStack {
-                    Text("认出 " + String(rows.count) + " 行 · 对上 " + String(rows.filter { $0.code != nil }.count) + " 行")
+                    Text(ocrLine)
                         .font(.system(size: 12.5, design: .monospaced))
                         .foregroundStyle(C.sub)
                     Spacer()
@@ -128,12 +128,18 @@ struct ExtScreen: View {
             BindSheet(row: r) { code in
                 if let i = rows.firstIndex(where: { $0.id == r.id }) {
                     rows[i].code = code
-                    rows[i].name = store.product(code)?.name ?? rows[i].name
+                    rows[i].name = store.product(code: code)?.name ?? rows[i].name
                     rows[i].price = store.priceOf(code)
                 }
                 toast = "绑上了 · 下次同名自动认"
             }
         }
+    }
+
+    private var ocrLine: String {
+        let all = rows.count
+        let hit = rows.filter { $0.code != nil }.count
+        return "认出 " + String(all) + " 行 · 对上 " + String(hit) + " 行"
     }
 
     // MARK: 一行
@@ -255,7 +261,7 @@ enum ExtParse {
             // 纯数字行当条码
             if t.allSatisfy({ $0.isNumber }), t.count >= 6 {
                 let c = Store.norm(t)
-                if let p = store.product(c) {
+                if let p = store.product(code: c) {
                     out.append(ExtRow(raw: t, name: p.name, qty: 1, price: store.priceOf(c), code: c))
                 }
                 continue
