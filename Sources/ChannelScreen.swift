@@ -97,14 +97,19 @@ struct ChannelSheet: View {
     @State private var useDays = 7
     @State private var loaded = false
 
+    private var headLine: String {
+        let price: String = Money.yuan(store.priceOfProduct(product))
+        let q: String = String(format: "%.1f", store.dailyQty(product.code))
+        return "卖 " + price + " · 日均卖 " + q + " 件"
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(product.name).font(.system(size: 18, weight: .bold)).foregroundStyle(C.ink)
-                        Text("卖 " + Money.yuan(store.priceOfProduct(product)) +
-                             " · 日均卖 " + String(format: "%.1f", store.dailyQty(product.code)) + " 件")
+                        Text(headLine)
                             .font(.system(size: 13)).foregroundStyle(C.sub)
                     }
                     .cardStyle(14)

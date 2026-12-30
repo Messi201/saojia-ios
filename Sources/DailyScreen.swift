@@ -181,6 +181,12 @@ struct DailyShareCard: View {
     let top: [(name: String, qty: Int, amount: Double)]
     let stock: Double
 
+    private var subLine: String {
+        let n: String = String(orders)
+        let p: String = String(pieces)
+        return n + " 单 · " + p + " 件 · 收钱吧 " + Money.yuan(sqb) + " / 现金 " + Money.yuan(cash)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
@@ -189,7 +195,7 @@ struct DailyShareCard: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(Money.yuan(sum)).font(.system(size: 52, weight: .heavy, design: .rounded)).foregroundStyle(C.green)
-                Text("\(orders) 单 · \(pieces) 件 · 收钱吧 " + Money.yuan(sqb) + " / 现金 " + Money.yuan(cash))
+                Text(subLine)
                     .font(.system(size: 14)).foregroundStyle(C.sub)
             }
             Divider()

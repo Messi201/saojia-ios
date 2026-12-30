@@ -125,6 +125,12 @@ struct OrderDetailSheet: View {
     @State private var pendingAction: String? = nil
     @State private var resultText: String? = nil
 
+    private var subLine: String {
+        let t: String = Fmt.mdhm.string(from: order.at)
+        let p: String = order.displayPay.label
+        return t + " · " + p
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -132,7 +138,7 @@ struct OrderDetailSheet: View {
                     VStack(spacing: 6) {
                         Text(Money.yuan(order.total))
                             .font(.system(size: 38, weight: .heavy, design: .rounded)).foregroundStyle(C.green)
-                        Text(Fmt.mdhm.string(from: order.at) + " · " + order.displayPay.label)
+                        Text(subLine)
                             .font(.system(size: 13)).foregroundStyle(C.sub)
                         Text("单号 " + order.noText).font(.system(size: 12, design: .monospaced)).foregroundStyle(C.sub)
                     }

@@ -49,7 +49,7 @@ struct ReconScreen: View {
                         Text(abs(diff) < 0.005 ? "对上啦 ¥0.00" : (diff > 0 ? "多 " : "少 ") + Money.yuan(abs(diff)))
                             .font(.system(size: 34, weight: .heavy, design: .rounded))
                             .foregroundStyle(abs(diff) < 0.005 ? C.green : C.red)
-                        Text("应收合计 " + Money.yuan(should.sqb + should.cash))
+                        Text(totalLine)
                             .font(.system(size: 13)).foregroundStyle(C.sub)
                     }
                     .frame(maxWidth: .infinity)
@@ -105,12 +105,12 @@ struct ReconScreen: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(r.day).font(.system(size: 14, weight: .medium)).foregroundStyle(C.ink)
-                        Text("应收 " + Money.yuan(r.shouldSqb + r.shouldCash) + " · 实收 " + Money.yuan(r.realSqb + r.realCash))
+                        Text(histLine(r))
                             .font(.system(size: 11)).foregroundStyle(C.sub)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(r.settled ? "对上了" : "差 " + Money.yuan(r.diff))
+                        Text(diffLine(r))
                             .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(r.settled ? C.green : C.red)
                         if let w = r.reason, !w.isEmpty {
@@ -121,6 +121,19 @@ struct ReconScreen: View {
                 .cardStyle(10)
             }
         }
+    }
+
+    private var totalLine: String { "应收合计 " + Money.yuan(should.sqb + should.cash) }
+
+    private func histLine(_ r: Recon) -> String {
+        let a: String = Money.yuan(r.shouldSqb + r.shouldCash)
+        let b: String = Money.yuan(r.realSqb + r.realCash)
+        return "应收 " + a + " · 实收 " + b
+    }
+
+    private func diffLine(_ r: Recon) -> String {
+        if r.settled { return "对上了" }
+        return "差 " + Money.yuan(r.diff)
     }
 
     private func head(_ a: String, _ b: String, _ c: String) -> some View {

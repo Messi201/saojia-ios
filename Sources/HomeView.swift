@@ -168,6 +168,12 @@ struct HomeView: View {
         .buttonStyle(.plain)
     }
 
+    private func timeLine(_ o: Order) -> String {
+        let t: String = Fmt.hm.string(from: o.at)
+        let p: String = o.displayPay.label
+        return t + " · " + p
+    }
+
     private var recentList: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -186,7 +192,7 @@ struct HomeView: View {
                 ForEach(list) { o in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(Fmt.hm.string(from: o.at) + " · " + o.displayPay.label)
+                            Text(timeLine(o))
                                 .font(.system(size: 13)).foregroundStyle(C.sub)
                             Text(o.items.map { $0.n }.joined(separator: "、"))
                                 .font(.system(size: 15, weight: .medium))
