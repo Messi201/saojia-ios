@@ -17,7 +17,8 @@ final class Ledger: ObservableObject {
     static let allKeys: [String] = [
         "stock", "price", "cost", "orders", "repl", "chan2", "channel", "custom",
         "alias", "retired", "hidden", "counts", "sprice", "recon", "pend", "phist",
-        "inflow", "gphoto", "bc", "bcseq", "extno", "big_th", "low_th", "dailyrep", "last_pay"
+        "inflow", "gphoto", "bc", "bcseq", "extno", "sfx",
+        "big_th", "low_th", "dailyrep", "last_pay"
     ]
 
     /// 苹果端自己有模型、能双向映射的 key
@@ -164,6 +165,7 @@ final class Ledger: ObservableObject {
                 r["q"] = c.qty
                 r["u"] = c.unit
                 r["d"] = c.days
+                r["lo"] = (c.loose == true) ? 1 : 0
                 rows.append(r)
             }
             var box: [String: Any] = [:]
@@ -183,7 +185,8 @@ final class Ledger: ObservableObject {
             o["ac"] = Money.round2(r.shouldCash)
             o["rs"] = Money.round2(r.realSqb)
             o["rc"] = Money.round2(r.realCash)
-            if let why = r.reason { o["why"] = why }
+            // 安卓的 recon 只有 d/t/as/ac/rs/rc，没有 why；这边多写一个字段，
+            // 服务器按整条 JSON 判身份，同一天会对不上号被当成两条并进来。
             recons.append(o)
         }
         out["recon"] = jsonText(recons)
@@ -228,18 +231,23 @@ final class Ledger: ObservableObject {
         if let room = o.room, !room.isEmpty { d["room"] = room }
         if o.manual { d["m"] = 1 }
         if !o.cutStock { d["cs"] = 0 }
-        if let p = o.pay { d["pay"] = p.rawValue }
+        if let p = o.pay {
+            d["pay"] = p.rawValue
+            if p == .cash { d["pe"] = 1 }   // 跟安卓一样：手点现金才留这个印子
+        }
         if o.paid > 0 { d["paid"] = Money.round2(o.paid) }
         if let why = o.why, !why.isEmpty { d["why"] = why }
         return d
     }
 
-    /// 摊好的全部 key（本机能出的 + 只透传保留的）
+    /// 摊好的全部 key：本机能编码的按 Store 出，其余原样透传。
+    /// 不按固定白名单挑——安卓那边是把 saojia_store 里所有 key 都同步，以后新加 key 也自动跟着走，
+    /// 苹果这边跟着一个道理，才不会出现「安卓有、苹果没有」。
     private func localAll() -> [String: Any] {
-        var out: [String: Any] = encodeStore()
-        for k in Ledger.allKeys where !Ledger.mappedKeys.contains(k) {
-            if let v = kv[k] { out[k] = v }
-        }
+        let enc = encodeStore()
+        var out: [String: Any] = [:]
+        for (k, v) in kv where enc[k] == nil { out[k] = v }
+        for (k, v) in enc { out[k] = v }
         return out
     }
 
@@ -387,19 +395,18 @@ final class Ledger: ObservableObject {
             // 关键：再拉一次全量，让 base 和服务器完全对齐
             let st = try await get("/api/state")
             if let kvIn = st["kv"] as? [String: Any] {
-                kvIn.forEach { (k, v) in
-                    if Ledger.allKeys.contains(k) { self.kv[k] = v }
-                }
+                // 服务器上有什么 key 就收什么，不挑
+                kvIn.forEach { (k, v) in self.kv[k] = v }
             }
-            base = [:]
+            // 顺序不能反：先把拉下来的整份账落进 Store，再按 Store 重建 kv。
+            // 反了的话 encodeStore() 会拿手机上的旧值把刚拉下来的账又盖掉——订单就是这么丢的。
+            applyToStore()
             let all = localAll()
-            for k in Ledger.allKeys {
-                if let v = all[k] { base[k] = canon(v) }
-            }
+            base = [:]
+            for (k, v) in all { base[k] = canon(v) }
             rev = (st["rev"] as? Int) ?? rev
             self.kv = all
             saveLocal()
-            applyToStore()
             okMark()
             if enabled { startPoll() }
         } catch {
@@ -418,7 +425,9 @@ final class Ledger: ObservableObject {
         var baseSub: [String: Any] = [:]
         var drop: [String] = []
 
-        for k in Ledger.allKeys {
+        var keys = Set(local.keys)
+        keys.formUnion(base.keys)
+        for k in keys.sorted() {
             let lv = local[k]
             let lc = canon(lv)
             let b = base[k]
@@ -452,18 +461,19 @@ final class Ledger: ObservableObject {
             if let kvIn = r["kv"] as? [String: Any] {
                 mergeRemote(kvIn, force: false)
             }
+            // 先落进 Store，再重建 kv（顺序不能反，反了服务器回来的账会被本机旧值盖掉）
+            applyToStore()
             // 服务器没回话的 key：按「接受了我的」记 base
-            for k in Ledger.allKeys where pushedAt[k] != nil {
+            for k in pushedAt.keys {
                 if base[k] != nil, pushedAt[k] == "z:null" {
                     base.removeValue(forKey: k)
-                } else if let lv = localAll()[k] {
+                } else if let lv = self.kv[k] ?? localAll()[k] {
                     base[k] = canon(lv)
                 }
             }
             rev = (r["rev"] as? Int) ?? rev
             self.kv = localAll()
             saveLocal()
-            applyToStore()
             okMark()
             dirty = false
         } catch {
@@ -495,11 +505,14 @@ final class Ledger: ObservableObject {
                 do {
                     let r = try await self.get("/api/now", since: self.rev, timeout: 25)
                     let newRev = (r["rev"] as? Int) ?? self.rev
-                    if let kv = r["kv"] as? [String: Any], !kv.isEmpty {
-                        self.mergeRemote(kv, force: false)
+                    if let kvIn = r["kv"] as? [String: Any], !kvIn.isEmpty {
+                        // 先把本机还没推上去的最新值并进 kv，再合并服务器给的
+                        self.kv = self.localAll()
+                        self.mergeRemote(kvIn, force: false)
+                        // 先落进 Store，再重建 kv
+                        self.applyToStore()
                         self.kv = self.localAll()
                         self.saveLocal()
-                        self.applyToStore()
                     }
                     self.rev = newRev
                     self.okMark()
@@ -521,7 +534,6 @@ final class Ledger: ObservableObject {
     /// force=false 时：本机这个 key 还有没推上去的改动就跳过，留给下一轮推送合并（防丢单）。
     private func mergeRemote(_ kvIn: [String: Any], force: Bool) {
         for (k, v) in kvIn {
-            if !Ledger.allKeys.contains(k) { continue }
             if isNull(v) {
                 if !force && canon(nil) != (base[k] ?? "z:null") { continue }
                 self.kv.removeValue(forKey: k)
@@ -599,7 +611,10 @@ final class Ledger: ObservableObject {
                     let q = (r["q"] as? NSNumber)?.intValue ?? 1
                     let u = (r["u"] as? String) ?? "件"
                     let dd = (r["d"] as? NSNumber)?.intValue ?? 0
-                    if !nm.isEmpty { list.append(Chan(name: nm, packPrice: p, qty: max(1, q), unit: u, days: dd)) }
+                    let lo = ((r["lo"] as? NSNumber)?.intValue ?? 0) == 1
+                    if !nm.isEmpty {
+                        list.append(Chan(name: nm, packPrice: p, qty: max(1, q), unit: u, days: dd, loose: lo))
+                    }
                 }
                 if !list.isEmpty { cm[code] = list }
             }
@@ -730,18 +745,13 @@ final class Ledger: ObservableObject {
             // 回前台先拉一刀全量，把 base 和本机对齐
             do {
                 let st = try await self.get("/api/state")
-                if let kv = st["kv"] as? [String: Any] {
-                    for (k, v) in kv where Ledger.allKeys.contains(k) {
-                        if let local = self.kv[k], self.base[k] != self.canon(local) {
-                            self.base[k] = self.canon(local)
-                        }
-                        self.kv[k] = v
-                        self.base[k] = self.canon(v)
-                    }
+                if let kvIn = st["kv"] as? [String: Any] {
+                    self.kv = self.localAll()          // 本机最新值先进 kv，才有得比
+                    self.mergeRemote(kvIn, force: false)   // 还没推上去的 key 跳过，留给推送合并
+                    self.applyToStore()               // 先落 Store
+                    self.kv = self.localAll()         // 再重建 kv
                     self.rev = (st["rev"] as? Int) ?? self.rev
-                    self.kv = self.localAll()
                     self.saveLocal()
-                    self.applyToStore()
                 }
                 self.okMark()
             } catch {
@@ -757,14 +767,11 @@ final class Ledger: ObservableObject {
         do {
             let st = try await get("/api/state")
             if let kvIn = st["kv"] as? [String: Any] {
-                for (k, v) in kvIn where Ledger.allKeys.contains(k) {
-                    self.kv[k] = v
-                    base[k] = canon(v)
-                }
-                rev = (st["rev"] as? Int) ?? rev
+                mergeRemote(kvIn, force: true)
+                applyToStore()          // 先落 Store，再重建 kv（顺序不能反）
                 self.kv = localAll()
+                rev = (st["rev"] as? Int) ?? rev
                 saveLocal()
-                applyToStore()
             }
             okMark()
         } catch {

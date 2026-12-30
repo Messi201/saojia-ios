@@ -67,6 +67,9 @@ struct Chan: Codable, Hashable, Identifiable {
     var qty: Int
     var unit: String
     var days: Int
+    /// 安卓 chan2 里每行还带一个 lo（散买 1/整件 0）。苹果这边不参与计算，
+    /// 但必须原样存回去，否则苹果改一次渠道价，安卓的散买标记就被抹掉了。
+    var loose: Bool? = nil
     var unitPrice: Double { qty > 0 ? packPrice / Double(qty) : packPrice }
     var perDayCost: Double { days > 0 ? packPrice / Double(days) : 0 }
 }
