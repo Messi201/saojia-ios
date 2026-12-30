@@ -120,9 +120,10 @@ final class Store: ObservableObject {
               let data = try? Data(contentsOf: url),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let items = root["items"] as? [[String: Any]] else {
-            // 没打包进价签库：把现有货都当「自己录的」，照常同步
+            // 没打包进价签库：一律当「价签库里的货」，不往 custom 推。
+            // 宁可这边少同步几条，也不能把整表灌进安卓那边变成一堆重复货。
             for i in products.indices where products[i].userAdded == nil {
-                products[i].userAdded = true
+                products[i].userAdded = false
             }
             return
         }

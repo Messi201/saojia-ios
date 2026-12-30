@@ -12,6 +12,10 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: Sources
+        excludes:
+          - "catalog.json"
+      - path: Sources/catalog.json
+        buildPhase: resources      # 安卓那 141 条价签库，必须打进 .app
       - path: Assets.xcassets
     settings:
       base:
