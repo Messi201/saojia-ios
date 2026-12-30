@@ -752,6 +752,8 @@ final class Ledger: ObservableObject {
                     self.kv = self.localAll()         // 再重建 kv
                     self.rev = (st["rev"] as? Int) ?? self.rev
                     self.saveLocal()
+                    // 上一次离线/被杀掉前没推上去的改动，顺手补推一次；没差异时 push() 自己会空转
+                    self.schedulePush()
                 }
                 self.okMark()
             } catch {

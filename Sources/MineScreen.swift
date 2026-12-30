@@ -89,7 +89,7 @@ struct MineScreen: View {
                     .padding(.top, 10)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text("v5.3.1 · 共享账本：跟安卓共用一份")
+                Text("v5.3.2 · 共享账本：跟安卓共用一份")
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(C.sub.opacity(0.8))
                     .frame(maxWidth: .infinity)

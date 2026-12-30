@@ -21,8 +21,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xiaomaibu.saojia
         PRODUCT_NAME: SaoJia
-        MARKETING_VERSION: "5.3.1"
-        CURRENT_PROJECT_VERSION: "10"
+        MARKETING_VERSION: "5.3.2"
+        CURRENT_PROJECT_VERSION: "11"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: 扫价
