@@ -139,10 +139,11 @@ struct ExtScreen: View {
     // MARK: 一行
 
     private func rowCard(r: Binding<ExtRow>) -> some View {
-        let has = r.wrappedValue.code != nil
+        let row = r.wrappedValue
+        let has = row.code != nil
         return HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(r.wrappedValue.code == nil ? "没对上 · " + r.wrappedValue.raw : r.wrappedValue.name)
+                Text(has ? row.name : "没对上 · " + row.raw)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(has ? C.ink : C.orange)
                     .lineLimit(2)
@@ -158,34 +159,13 @@ struct ExtScreen: View {
                         .padding(.horizontal, 6)
                         .background(C.bg)
                         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    Text("¥")
-                        .font(.system(size: 11))
-                        .foregroundStyle(C.sub)
                 }
             }
-            Spacer()
-            HStack(spacing: 6) {
-                Button {
-                    if r.wrappedValue.qty > 1 { r.wrappedValue.qty -= 1 }
-                } label: {
-                    Text("−").font(.system(size: 15, weight: .bold)).frame(width: 26, height: 26)
-                }
-                .buttonStyle(.plain)
-                Text(String(r.wrappedValue.qty))
-                    .font(.system(size: 15, weight: .semibold, design: .monospaced))
-                    .frame(width: 22)
-                Button {
-                    r.wrappedValue.qty += 1
-                } label: {
-                    Text("+").font(.system(size: 15, weight: .bold)).frame(width: 26, height: 26)
-                }
-                .buttonStyle(.plain)
-            }
-            .foregroundStyle(C.green)
-
+            Spacer(minLength: 4)
+            QtyStepper(qty: r.qty)
             if !has {
                 Button {
-                    bindTarget = r.wrappedValue
+                    bindTarget = row
                 } label: {
                     Text("找货")
                         .font(.system(size: 12, weight: .semibold))
@@ -469,5 +449,35 @@ enum PinYin {
         case "咋", "子", "滋", "紫": return "z"
         default: return ch.isLetter && ch.isASCII ? String(ch).lowercased() : nil
         }
+    }
+}
+
+// 加减件数
+struct QtyStepper: View {
+    @Binding var qty: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Button {
+                if qty > 1 { qty -= 1 }
+            } label: {
+                Text("−")
+                    .font(.system(size: 15, weight: .bold))
+                    .frame(width: 26, height: 26)
+            }
+            .buttonStyle(.plain)
+            Text(String(qty))
+                .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                .frame(width: 22)
+            Button {
+                qty += 1
+            } label: {
+                Text("+")
+                    .font(.system(size: 15, weight: .bold))
+                    .frame(width: 26, height: 26)
+            }
+            .buttonStyle(.plain)
+        }
+        .foregroundStyle(C.green)
     }
 }

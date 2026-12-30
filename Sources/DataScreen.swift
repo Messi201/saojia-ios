@@ -38,11 +38,11 @@ struct DataScreen: View {
         store.profit(from: from, to: Date())
     }
 
-    private var rows: [(name: String, qty: Int, money: Double)] {
+    private var rows: [RankRow] {
         store.rank(from: from, to: Date())
     }
 
-    private var shown: [(name: String, qty: Int, money: Double)] {
+    private var shown: [RankRow] {
         showAll ? rows : Array(rows.prefix(10))
     }
 
@@ -248,7 +248,7 @@ struct DataScreen: View {
         rows.reduce(0.0) { $0 + $1.money }
     }
 
-    private func rankRow(_ r: (name: String, qty: Int, money: Double), total: Double) -> some View {
+    private func rankRow(_ r: RankRow, total: Double) -> some View {
         let ratio = total > 0 ? r.money / total : 0
         let top = metric == 0 ? moneySumOf0 : Double(qtySum)
         let v = metric == 0 ? r.money : Double(r.qty)

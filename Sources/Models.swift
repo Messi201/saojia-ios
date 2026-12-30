@@ -125,3 +125,12 @@ enum Money {
     }
     static func round2(_ v: Double) -> Double { (v * 100).rounded() / 100 }
 }
+
+
+// 商品排行的一行
+struct RankRow: Identifiable, Hashable {
+    var id: String { name }
+    var name: String
+    var qty: Int
+    var money: Double
+}

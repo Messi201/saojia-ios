@@ -175,6 +175,9 @@ final class Store: ObservableObject {
 
     func priceOfProduct(_ p: Prod) -> Double { priceOf(p.code, fallback: p.price) }
 
+    /// 不带 fallback 的简写：没有这件就按 0
+    func priceOf(_ code: String) -> Double { priceOf(code, fallback: product(code: code)?.price ?? 0) }
+
     // MARK: - 进价（缺失就不算，不估算）
 
     func costOf(_ code: String) -> Double? { cost[code] }
@@ -479,7 +482,7 @@ final class Store: ObservableObject {
     }
 
     /// 商品排行：卖了多少件、多少钱
-    func rank(from: Date, to: Date) -> [(name: String, qty: Int, money: Double)] {
+    func rank(from: Date, to: Date) -> [RankRow] {
         var m: [String: (Int, Double)] = [:]
         for o in orders where o.at >= from && o.at <= to {
             for it in o.items {
@@ -489,7 +492,7 @@ final class Store: ObservableObject {
                 m[it.n] = cur
             }
         }
-        return m.map { (name: $0.key, qty: $0.value.0, money: Money.round2($0.value.1)) }
+        return m.map { RankRow(name: $0.key, qty: $0.value.0, money: Money.round2($0.value.1)) }
             .sorted { $0.money > $1.money }
     }
 
@@ -654,7 +657,9 @@ final class Store: ObservableObject {
         let s = shouldByPay(Date())
         let r = reconOf(key)
         let should = s.sqb + s.cash
-        guard let r = r else { return ("还没对", should, false) }
+        guard let r = r else {
+            return (should > 0 ? "今天还没对 · 应收 " + Money.yuan(should) : "今天还没对", should, false)
+        }
         let d = r.diff
         return (abs(d) < 0.005 ? "已对 · 差 ¥0.00" : "差 " + Money.yuan(d), d, true)
     }
