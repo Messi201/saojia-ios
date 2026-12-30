@@ -19,6 +19,12 @@ struct ChannelScreen: View {
         }
     }
 
+    private func chanLine(_ best: Chan?, _ n: Int) -> String {
+        let name: String = best?.name ?? ""
+        let unit: Double = best?.unitPrice ?? 0
+        return "最便宜 " + name + " · 单个 " + Money.yuan(unit) + " · " + String(n) + " 家"
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 10) {
@@ -53,8 +59,7 @@ struct ChannelScreen: View {
                                         Text("还没录渠道价").font(.system(size: 12)).foregroundStyle(C.orange)
                                     } else {
                                         let best = cs.min { $0.unitPrice < $1.unitPrice }
-                                        Text("最便宜 " + (best?.name ?? "") + " · 单个 " +
-                                             Money.yuan(best?.unitPrice ?? 0) + " · \(cs.count) 家")
+                                        Text(chanLine(best, cs.count))
                                             .font(.system(size: 12)).foregroundStyle(C.sub)
                                     }
                                 }

@@ -90,10 +90,10 @@ struct OrdersScreen: View {
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background((o.displayPay == .cash ? C.orange : C.green).opacity(0.12))
                             .clipShape(Capsule())
-                        if o.no.hasPrefix("W") {
+                        if o.noText.hasPrefix("W") {
                             Text("手工").font(.system(size: 10, weight: .bold)).foregroundStyle(C.sub)
                         }
-                        if o.x != nil {
+                        if o.ext {
                             Text("认单").font(.system(size: 10, weight: .bold)).foregroundStyle(C.sub)
                         }
                     }
@@ -132,7 +132,7 @@ struct OrderDetailSheet: View {
                     VStack(spacing: 6) {
                         Text(Money.yuan(order.total))
                             .font(.system(size: 38, weight: .heavy, design: .rounded)).foregroundStyle(C.green)
-                        Text(Fmt.full.string(from: order.at) + " · " + order.displayPay.label)
+                        Text(Fmt.mdhm.string(from: order.at) + " · " + order.displayPay.label)
                             .font(.system(size: 13)).foregroundStyle(C.sub)
                         Text("单号 " + order.noText).font(.system(size: 12, design: .monospaced)).foregroundStyle(C.sub)
                     }
