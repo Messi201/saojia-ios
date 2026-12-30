@@ -42,4 +42,69 @@ enum Export {
         try? (bom + text).write(to: url, atomically: true, encoding: .utf8)
         return url
     }
+
+    /// 导出本月进销存：进了多少、卖了多少、还剩多少（跟安卓 writeMonthFlowCsv 一个口径）
+    static func writeMonthFlowCsv(store: Store) -> URL? {
+        let cal = Calendar.current
+        guard let start = cal.dateInterval(of: .month, for: Date())?.start else { return nil }
+        let now = Date()
+
+        struct Flow { var soldQty = 0; var soldMoney = 0.0; var gain = 0.0 }
+        var map: [String: Flow] = [:]
+        var names: [String: String] = [:]
+        var order: [String] = []
+        for o in store.orders where o.at >= start && o.at <= now {
+            for it in o.items {
+                var f = map[it.c] ?? Flow()
+                f.soldQty += it.q
+                f.soldMoney += it.p * Double(it.q)
+                let c = store.cost[it.c] ?? 0
+                if c > 0 { f.gain += (it.p - c) * Double(it.q) }
+                map[it.c] = f
+                names[it.c] = it.n
+                if !order.contains(it.c) { order.append(it.c) }
+            }
+        }
+        // 商品库里有库存、这个月没卖过的也要列出来（剩多少全靠它）
+        for p in store.products where !map.keys.contains(p.code) {
+            map[p.code] = Flow()
+            names[p.code] = p.name
+            order.append(p.code)
+        }
+        guard !order.isEmpty else { return nil }
+
+        var rows: [String] = ["条码,品名,本月卖出件数,本月销售额,本月毛利,现有库存,进价,按进价压着"]
+        var totalSold = 0.0, totalGain = 0.0, totalStock = 0.0
+        for code in order {
+            let f = map[code] ?? Flow()
+            let stock = store.stockOf(code)
+            let cost = store.cost[code] ?? 0
+            totalSold += f.soldMoney
+            totalGain += f.gain
+            totalStock += cost * Double(stock)
+            rows.append([
+                code,
+                (names[code] ?? "").replacingOccurrences(of: ",", with: " "),
+                String(f.soldQty),
+                Money.str(Money.round2(f.soldMoney)),
+                Money.str(Money.round2(f.gain)),
+                String(stock),
+                cost > 0 ? Money.str(cost) : "",
+                cost > 0 ? Money.str(Money.round2(cost * Double(stock))) : ""
+            ].joined(separator: ","))
+        }
+        rows.append("")
+        rows.append("合计,,,"
+                    + Money.str(Money.round2(totalSold)) + ","
+                    + Money.str(Money.round2(totalGain)) + ",,,"
+                    + Money.str(Money.round2(totalStock)))
+
+        let text = rows.joined(separator: "\n")
+        let fmt = DateFormatter()
+        fmt.dateFormat = "yyyy-MM"
+        let name = "扫价进销存-" + fmt.string(from: Date()) + ".csv"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        try? ("\u{FEFF}" + text).write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
 }

@@ -38,6 +38,14 @@ struct PriceScreen: View {
                 HStack {
                     Text("改过价的 \(changed) 种").font(.system(size: 13, weight: .semibold)).foregroundStyle(C.orange)
                     Spacer()
+                    NavigationLink {
+                        BarcodeScreen()
+                    } label: {
+                        Text("散装条码")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(C.orange)
+                    }
+                    .buttonStyle(.plain)
                     Button("整体调") { showBulk = true }
                         .font(.system(size: 13, weight: .semibold)).foregroundStyle(C.green)
                 }

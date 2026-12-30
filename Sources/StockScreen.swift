@@ -33,6 +33,36 @@ struct StockScreen: View {
         Group {
             VStack(spacing: 10) {
                 searchBar
+                HStack(spacing: 8) {
+                    NavigationLink {
+                        GradeScreen()
+                    } label: {
+                        Label("商品分级", systemImage: "square.grid.2x2")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(C.green)
+                            .padding(.horizontal, 12)
+                            .frame(height: 32)
+                            .background(C.greenSoft)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    NavigationLink {
+                        SlowScreen()
+                    } label: {
+                        Label("滞销货", systemImage: "hourglass")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(C.orange)
+                            .padding(.horizontal, 12)
+                            .frame(height: 32)
+                            .background(C.orange.opacity(0.10))
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16)
                 chips
                 summary
                 if list.isEmpty {

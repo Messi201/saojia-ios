@@ -54,6 +54,26 @@ struct ExtScreen: View {
                 .padding(.top, 8)
             }
 
+            NavigationLink {
+                ExtCheckScreen()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.seal")
+                    Text("跟收钱吧的月总额对一下")
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(C.ink)
+                .padding(.horizontal, 13)
+                .frame(height: 40)
+                .background(C.card)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(C.line))
+            }
+            .buttonStyle(.plain)
+
             if let img = image {
                 Image(uiImage: img)
                     .resizable()

@@ -4,7 +4,6 @@ import SwiftUI
 struct ChannelScreen: View {
     @EnvironmentObject var store: Store
     @State private var query = ""
-    @State private var editing: Prod? = nil
 
     private var list: [Prod] {
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -49,7 +48,7 @@ struct ChannelScreen: View {
 
                 List {
                     ForEach(list) { p in
-                        Button { editing = p } label: {
+                        NavigationLink { ChannelDetailScreen(product: p) } label: {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(p.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(C.ink)
@@ -81,9 +80,6 @@ struct ChannelScreen: View {
             .background(C.bg)
             .navigationTitle("渠道比价")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(item: $editing) { p in
-                ChannelSheet(product: p).environmentObject(store).presentationDetents([.large])
-            }
         }
     }
 }
