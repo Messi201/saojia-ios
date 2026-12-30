@@ -188,8 +188,10 @@ final class Ledger: ObservableObject {
         }
         out["recon"] = jsonText(recons)
 
+        // 只把「自己录的货」当成 custom 推上去；价签库那 141 条由两端各自的 catalog 提供，
+        // 整表推过去会在安卓那边多出一堆重复货。
         var custom: [Any] = []
-        for p in s.products {
+        for p in s.customGoods {
             var o: [String: Any] = [:]
             o["c"] = p.code
             o["n"] = p.name

@@ -7,6 +7,8 @@ struct Prod: Identifiable, Codable, Hashable {
     var name: String          // 品名
     var price: Double         // 价签价
     var unit: String = "件"
+    /// true = 用户自己录的货（同步时进 custom）；false = 价签库里的货；nil = 老数据，装载时补判
+    var userAdded: Bool? = nil
     var id: String { code }
 }
 

@@ -30,6 +30,7 @@ final class Store: ObservableObject {
     @Published var dailyReport: Bool = true                // 日报推送开关（跟安卓 dailyrep 同一个 key）
 
     private let fileURL: URL
+    private var loading: Bool = true      // 启动装载中：写盘但不触发同步
 
     private struct DB: Codable {
         var products: [Prod] = []
@@ -55,7 +56,9 @@ final class Store: ObservableObject {
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
         fileURL = dir.appendingPathComponent("saojia-db.json")
         load()
+        loadCatalog()
         if products.isEmpty { seed() }
+        loading = false
     }
 
     // MARK: - 存盘
@@ -90,18 +93,75 @@ final class Store: ObservableObject {
                     dailyReport: dailyReport)
         guard let d = try? JSONEncoder().encode(db) else { return }
         try? d.write(to: fileURL, options: .atomic)
+        if loading { return }          // 启动装载阶段不触发同步，免得自己还没初始化完就去推
         // 有改动 → 通知共享账本（250ms 后推给服务器）
         Ledger.shared.storeDidSave()
     }
 
-    /// 演示用的几件货，第一次装在手机上也有东西可扫
+    /// 演示用的几件货，第一次装在手机上也有东西可扫（价签库没打包进来时才用）
     private func seed() {
         products = [
-            Prod(code: "6901234567892", name: "康师傅红烧牛肉面", price: 5.0),
-            Prod(code: "6901234567893", name: "农夫山泉 550ml", price: 2.0),
-            Prod(code: "6901234567894", name: "可口可乐 500ml", price: 3.0)
+            Prod(code: "6901234567892", name: "康师傅红烧牛肉面", price: 5.0, userAdded: false),
+            Prod(code: "6901234567893", name: "农夫山泉 550ml", price: 2.0, userAdded: false),
+            Prod(code: "6901234567894", name: "可口可乐 500ml", price: 3.0, userAdded: false)
         ]
         save()
+    }
+
+    // MARK: - 价签库（跟安卓 assets/catalog.json 同一份 141 条）
+    //
+    // 苹果端以前只有 3 条演示货，扫真实商品查不到；现在把安卓那份价签库原样搬进来，
+    // 两端看到的是同一批货、同一个价签价。用户自己改的价走 price 表，不动这里。
+
+    private static let fakeSeeds: [String] = ["6901234567892", "6901234567893", "6901234567894"]
+
+    private func loadCatalog() {
+        guard let url = Bundle.main.url(forResource: "catalog", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let items = root["items"] as? [[String: Any]] else {
+            // 没打包进价签库：把现有货都当「自己录的」，照常同步
+            for i in products.indices where products[i].userAdded == nil {
+                products[i].userAdded = true
+            }
+            return
+        }
+
+        var catName: [String: String] = [:]
+        var catPrice: [String: Double] = [:]
+        var order: [String] = []
+        for it in items {
+            guard let c = it["code"] as? String, !c.isEmpty else { continue }
+            catName[c] = (it["name"] as? String) ?? c
+            catPrice[c] = (it["price"] as? NSNumber)?.doubleValue ?? 0
+            order.append(c)
+        }
+
+        var keep: [Prod] = []
+        var have: [String: Bool] = [:]
+        for var p in products {
+            if Store.fakeSeeds.contains(p.code) { continue }
+            if let n = catName[p.code], (p.userAdded ?? false) == false {
+                p.name = n
+                p.price = catPrice[p.code] ?? p.price
+                p.userAdded = false
+            } else if p.userAdded == nil {
+                p.userAdded = true
+            }
+            keep.append(p)
+            have[p.code] = true
+        }
+        for c in order where have[c] == nil {
+            keep.append(Prod(code: c, name: catName[c] ?? c, price: catPrice[c] ?? 0, userAdded: false))
+            have[c] = true
+        }
+        products = keep
+        save()
+    }
+
+    /// 自己录的货（同步时进安卓那边的 custom）
+    var customGoods: [Prod] {
+        return products.filter { ($0.userAdded ?? false) }
     }
 
     // MARK: - 商品
@@ -123,6 +183,7 @@ final class Store: ObservableObject {
     func upsert(_ p: Prod) -> Prod {
         var saved = p
         saved.code = Store.norm(p.code)
+        saved.userAdded = true
         if let i = products.firstIndex(where: { $0.code == saved.code }) {
             products[i] = saved
         } else {
@@ -699,10 +760,13 @@ final class Store: ObservableObject {
         if let v = newChans { chans = v }
         if let v = newUse { chanUse = v }
         if let v = newCustom {
-            for p in v {
+            for item in v {
+                var p = item
+                p.userAdded = true
                 if let i = products.firstIndex(where: { $0.code == p.code }) {
                     products[i].name = p.name
                     products[i].price = p.price
+                    products[i].userAdded = true
                 } else {
                     products.append(p)
                 }
