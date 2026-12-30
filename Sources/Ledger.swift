@@ -372,7 +372,7 @@ final class Ledger: ObservableObject {
         saveSettings()
         do {
             let local = localAll()
-            kv = local
+            self.kv = local
             var body: [String: Any] = [:]
             body["token"] = token
             body["dev"] = dev
@@ -381,13 +381,13 @@ final class Ledger: ObservableObject {
             body["drop"] = [String]()
             body["base"] = [String: Any]()
             let r = try await post("/api/sync", body: body)
-            if let kv = r["kv"] as? [String: Any] {
-                mergeRemote(kv, force: true)
+            if let kvIn = r["kv"] as? [String: Any] {
+                mergeRemote(kvIn, force: true)
             }
             // 关键：再拉一次全量，让 base 和服务器完全对齐
             let st = try await get("/api/state")
-            if let kv = st["kv"] as? [String: Any] {
-                kv.forEach { (k, v) in
+            if let kvIn = st["kv"] as? [String: Any] {
+                kvIn.forEach { (k, v) in
                     if Ledger.allKeys.contains(k) { self.kv[k] = v }
                 }
             }
@@ -397,7 +397,7 @@ final class Ledger: ObservableObject {
                 if let v = all[k] { base[k] = canon(v) }
             }
             rev = (st["rev"] as? Int) ?? rev
-            kv = all
+            self.kv = all
             saveLocal()
             applyToStore()
             okMark()
@@ -412,7 +412,7 @@ final class Ledger: ObservableObject {
 
     func push() async {
         guard enabled else { return }
-        kv = localAll()
+        self.kv = localAll()
         let local = kv
         var set: [String: Any] = [:]
         var baseSub: [String: Any] = [:]
@@ -449,8 +449,8 @@ final class Ledger: ObservableObject {
             pushedAt = [:]
             for (k, v) in set { pushedAt[k] = canon(v) }
             for k in drop { pushedAt[k] = "z:null" }
-            if let kv = r["kv"] as? [String: Any] {
-                mergeRemote(kv, force: false)
+            if let kvIn = r["kv"] as? [String: Any] {
+                mergeRemote(kvIn, force: false)
             }
             // 服务器没回话的 key：按「接受了我的」记 base
             for k in Ledger.allKeys where pushedAt[k] != nil {
@@ -461,7 +461,7 @@ final class Ledger: ObservableObject {
                 }
             }
             rev = (r["rev"] as? Int) ?? rev
-            kv = localAll()
+            self.kv = localAll()
             saveLocal()
             applyToStore()
             okMark()
@@ -734,7 +734,7 @@ final class Ledger: ObservableObject {
                     base[k] = canon(v)
                 }
                 rev = (st["rev"] as? Int) ?? rev
-                kv = localAll()
+                self.kv = localAll()
                 saveLocal()
                 applyToStore()
             }
