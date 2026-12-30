@@ -17,6 +17,7 @@ struct SaoJiaApp: App {
 struct RootView: View {
     @State private var tab: Int = 0
     @State private var goScan = false
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         ZStack {
@@ -36,6 +37,19 @@ struct RootView: View {
         }
         .fullScreenCover(isPresented: $goScan) {
             ScanScreen()
+        }
+        .onAppear {
+            // 开着共享账本的话，一启动就补一刀全量 + 挂长轮询
+            if Ledger.shared.enabled {
+                Ledger.shared.didEnterForeground()
+            }
+        }
+        .onChange(of: phase) { _, p in
+            if p == .active {
+                Ledger.shared.didEnterForeground()
+            } else if p == .background {
+                Ledger.shared.willEnterBackground()
+            }
         }
     }
 }
@@ -131,6 +145,7 @@ struct MineDestination: View {
         case .ext:      ExtScreen()
         case .count:    CountScreen()
         case .pwd:      PwdScreen()
+        case .ledger:   LedgerScreen()
         }
     }
 }

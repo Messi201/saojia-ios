@@ -54,6 +54,7 @@ struct DataScreen: View {
                 chipsRow
                 rankCard
                 hourCard
+                dailyRepRow
                 exportRow
             }
             .padding(.horizontal, 16)
@@ -184,6 +185,27 @@ struct DataScreen: View {
                 statBox("累计", allS.sum, String(allS.orders) + " 单")
             }
         }
+    }
+
+    private var dailyRepRow: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("日报")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(C.ink)
+                Text(store.dailyReport ? "每天 21:40 提醒看账、存图发出去" : "关着，不提醒")
+                    .font(.system(size: 12))
+                    .foregroundStyle(C.sub)
+            }
+            Spacer(minLength: 0)
+            Toggle("", isOn: Binding(get: { store.dailyReport }, set: { v in
+                store.setDailyReport(v)
+                Feedback.hit()
+            }))
+            .labelsHidden()
+            .tint(C.green)
+        }
+        .cardStyle(14)
     }
 
     private var exportRow: some View {

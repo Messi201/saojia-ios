@@ -27,6 +27,7 @@ final class Store: ObservableObject {
     @Published var bigThreshold: Double = 20
     @Published private(set) var seq: Int = 1
     @Published private(set) var adminPwd: String = ""      // 改账/退单前的管理密码
+    @Published var dailyReport: Bool = true                // 日报推送开关（跟安卓 dailyrep 同一个 key）
 
     private let fileURL: URL
 
@@ -46,6 +47,7 @@ final class Store: ObservableObject {
         var bigThreshold: Double = 20
         var seq: Int = 1
         var adminPwd: String = ""
+        var dailyReport: Bool? = nil
     }
 
     private init() {
@@ -76,6 +78,7 @@ final class Store: ObservableObject {
         bigThreshold = db.bigThreshold
         seq = db.seq
         adminPwd = db.adminPwd
+        dailyReport = db.dailyReport ?? true
     }
 
     private func save() {
@@ -83,9 +86,12 @@ final class Store: ObservableObject {
                     cost: cost, orders: orders, recon: recon, chans: chans,
                     chanUse: chanUse, awaiting: Array(awaiting), cart: cart,
                     lastPay: lastPay, lowThreshold: lowThreshold,
-                    bigThreshold: bigThreshold, seq: seq, adminPwd: adminPwd)
+                    bigThreshold: bigThreshold, seq: seq, adminPwd: adminPwd,
+                    dailyReport: dailyReport)
         guard let d = try? JSONEncoder().encode(db) else { return }
         try? d.write(to: fileURL, options: .atomic)
+        // 有改动 → 通知共享账本（250ms 后推给服务器）
+        Ledger.shared.storeDidSave()
     }
 
     /// 演示用的几件货，第一次装在手机上也有东西可扫
@@ -662,5 +668,51 @@ final class Store: ObservableObject {
         }
         let d = r.diff
         return (abs(d) < 0.005 ? "已对 · 差 ¥0.00" : "差 " + Money.yuan(d), d, true)
+    }
+
+    /// 日报开关（跟安卓 dailyrep 同一个 key）
+    func setDailyReport(_ v: Bool) {
+        dailyReport = v
+        save()
+    }
+
+    // MARK: - 共享账本：把服务器上的账回写进来（不触发推送）
+
+    func ledgerApply(stock newStock: [String: Int]? = nil,
+                     price newPrice: [String: Double]? = nil,
+                     cost newCost: [String: Double]? = nil,
+                     orders newOrders: [Order]? = nil,
+                     recon newRecon: [Recon]? = nil,
+                     chans newChans: [String: [Chan]]? = nil,
+                     chanUse newUse: [String: Int]? = nil,
+                     custom newCustom: [Prod]? = nil,
+                     awaiting newAwaiting: Set<String>? = nil,
+                     lowTh: Int? = nil,
+                     bigTh: Double? = nil,
+                     dailyRep: Bool? = nil,
+                     lastPay newPay: Pay? = nil) {
+        if let v = newStock { stock = v }
+        if let v = newPrice { priceOverride = v }
+        if let v = newCost { cost = v }
+        if let v = newOrders { orders = Array(v.sorted { $0.at > $1.at }.prefix(500)) }
+        if let v = newRecon { recon = v }
+        if let v = newChans { chans = v }
+        if let v = newUse { chanUse = v }
+        if let v = newCustom {
+            for p in v {
+                if let i = products.firstIndex(where: { $0.code == p.code }) {
+                    products[i].name = p.name
+                    products[i].price = p.price
+                } else {
+                    products.append(p)
+                }
+            }
+        }
+        if let v = newAwaiting { awaiting = v }
+        if let v = lowTh { lowThreshold = v }
+        if let v = bigTh { bigThreshold = v }
+        if let v = dailyRep { dailyReport = v }
+        if let v = newPay { lastPay = v }
+        save()
     }
 }

@@ -4,12 +4,13 @@ import UniformTypeIdentifiers
 // 「我的」整页照安卓 view_mine：标题 + 短横线 + 副标，下面一条一条长卡，
 // 顺序也一样：订单 → 对账 → 日报 → 仓库 → 价格 → 数据 → 查货 → 渠道 → 补货 → 截屏认单 → 盘点 → 密码。
 enum MineRoute: String, Identifiable, Hashable {
-    case orders, recon, daily, stock, price, data, item, channel, replen, ext, count, pwd
+    case orders, recon, daily, stock, price, data, item, channel, replen, ext, count, pwd, ledger
     var id: String { rawValue }
 }
 
 struct MineScreen: View {
     @EnvironmentObject var store: Store
+    @ObservedObject var led: Ledger = .shared
     var onOpen: (MineRoute) -> Void
 
     @State private var sfxOn = true
@@ -60,6 +61,11 @@ struct MineScreen: View {
                     .padding(.bottom, 8)
 
                 VStack(spacing: 10) {
+                    settingRow("共享账本", on: led.enabled
+                               ? (led.online ? "已连上" : "开着·暂离线")
+                               : "没开 · 跟安卓同步") {
+                        onOpen(.ledger)
+                    }
                     settingRow("音效", on: sfxOn ? "开" : "关") {
                         sfxOn.toggle()
                         Feedback.hit()
