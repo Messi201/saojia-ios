@@ -622,9 +622,11 @@ final class Ledger: ObservableObject {
         if let t = kv["pend"] as? String, let a = Self.obj(t) as? [Any] {
             awaiting = Set(a.compactMap { $0 as? String })
         }
-        let low: Int? = (kv["low_th"] as? NSNumber)?.intValue
-        let big: Double? = (kv["big_th"] as? NSNumber)?.doubleValue
-        let rep: Bool? = kv["dailyrep"] as? Bool
+        // 服务器把每个 key 都当字符串存（low_th -> "5"、big_th -> "50.0"、dailyrep -> "true"），
+        // 安卓那边按本机类型写回；这边要能认字符串，否则阈值/日报开关永远同步不过来。
+        let low: Int? = Self.numOf(kv["low_th"]).map { Int($0.rounded()) }
+        let big: Double? = Self.numOf(kv["big_th"])
+        let rep: Bool? = Self.boolOf(kv["dailyrep"])
         var pay: Pay? = nil
         if let s = kv["last_pay"] as? String { pay = Pay(rawValue: s) }
 
@@ -636,6 +638,32 @@ final class Ledger: ObservableObject {
 
     /// 本机账本里有没有东西（首次绑定前用来判断要不要先合并）
     var kvCount: Int { kv.count }
+
+    /// 数字宽松解析：NSNumber 或 "5" / "50.0" 这类字符串
+    static func numOf(_ v: Any?) -> Double? {
+        guard let v = v else { return nil }
+        if CFGetTypeID(v as CFTypeRef) == CFBooleanGetTypeID() { return nil }
+        if let s = v as? String {
+            let t = s.trimmingCharacters(in: .whitespaces)
+            if let d = Double(t) { return d }
+            return nil
+        }
+        if let n = v as? NSNumber { return n.doubleValue }
+        return nil
+    }
+
+    /// 布尔宽松解析：真 Bool / NSNumber / "true" / "1"
+    static func boolOf(_ v: Any?) -> Bool? {
+        guard let v = v else { return nil }
+        if let s = v as? String {
+            let t = s.lowercased()
+            if t == "true" || t == "1" { return true }
+            if t == "false" || t == "0" { return false }
+            return nil
+        }
+        if CFGetTypeID(v as CFTypeRef) == CFBooleanGetTypeID() { return (v as? Bool) ?? false }
+        return nil
+    }
 
     private static func obj(_ text: String) -> Any? {
         guard let d = text.data(using: .utf8) else { return nil }
