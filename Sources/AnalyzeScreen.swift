@@ -115,74 +115,87 @@ struct AnalyzeScreen: View {
         return acc / total
     }
 
+    private var paretoMeta: String {
+        "这段时间共卖 " + Money.yuan(total) + " · " + String(pieces) + " 件 · " + String(all.count) + " 种货"
+    }
+    private var paretoBig: String {
+        String(keyCount) + " 件货撑起 " + String(Int((keyShare * 100).rounded())) + "% 的销售额"
+    }
+    private var paretoRest: String {
+        "剩下 " + String(all.count - keyCount) + " 件合计只占 "
+            + String(100 - Int((keyShare * 100).rounded())) + "%"
+    }
+    private var paretoHeadName: String { "扛销售的那 " + String(keyCount) + " 件" }
+    private var tailLabel: String {
+        tailOpen ? "长尾 ▾（点一下收起来）" : "看长尾 " + String(all.count - keyCount) + " 件 ▸"
+    }
+
     private var paretoCard: some View {
-        let n = keyCount
-        let share = keyShare
-        let pct80 = Int((share * 100).rounded())
-        let rest = all.count - n
-        return VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             Text("二八：谁在扛销售")
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(C.ink)
-            Text("这段时间共卖 " + Money.yuan(total) + " · " + String(pieces) + " 件 · " + String(all.count) + " 种货")
+            Text(paretoMeta)
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(C.sub)
                 .padding(.top, 5)
-
-            Text(String(n) + " 件货撑起 " + String(pct80) + "% 的销售额")
+            Text(paretoBig)
                 .font(.system(size: 19, weight: .heavy))
                 .foregroundStyle(C.ink)
                 .padding(.top, 12)
-
-            bar(share)
+            bar(keyShare)
                 .padding(.top, 12)
-
-            Text("剩下 " + String(rest) + " 件合计只占 " + String(100 - pct80) + "%")
+            Text(paretoRest)
                 .font(.system(size: 12))
                 .foregroundStyle(C.sub)
                 .padding(.top, 8)
-
-            Text("扛销售的那 " + String(n) + " 件")
+            Text(paretoHeadName)
                 .font(.system(size: 12.5, weight: .bold))
                 .foregroundStyle(C.green)
                 .padding(.top, 14)
+            keyRows
+            tailSection
+        }
+        .cardStyle()
+    }
 
-            ForEach(Array(all.prefix(min(n, 12)).enumerated()), id: \.offset) { i, r in
-                row(i + 1, r, strong: true)
+    @ViewBuilder private var keyRows: some View {
+        let head = Array(all.prefix(min(keyCount, 12)))
+        ForEach(Array(head.enumerated()), id: \.offset) { i, r in
+            row(i + 1, r, strong: true)
+        }
+        if keyCount > 12 {
+            Text("还有 " + String(keyCount - 12) + " 件")
+                .font(.system(size: 12))
+                .foregroundStyle(C.sub)
+                .padding(.top, 8)
+        }
+    }
+
+    @ViewBuilder private var tailSection: some View {
+        if all.count > keyCount {
+            Button {
+                tailOpen.toggle()
+                Feedback.hit()
+            } label: {
+                Text(tailLabel)
+                    .font(.system(size: 12.5, weight: .bold))
+                    .foregroundStyle(C.orange)
             }
+            .buttonStyle(.plain)
+            .padding(.top, 14)
 
-            if n > 12 {
-                Text("还有 " + String(n - 12) + " 件")
+            if tailOpen {
+                Text("这些货一共才卖出这几件，占地方又不赚钱，考虑清掉")
                     .font(.system(size: 12))
                     .foregroundStyle(C.sub)
-                    .padding(.top, 8)
-            }
-
-            if all.count > n {
-                Button {
-                    tailOpen.toggle()
-                    Feedback.hit()
-                } label: {
-                    Text(tailOpen ? "长尾 ▾（点一下收起来）"
-                         : "看长尾 " + String(all.count - n) + " 件 ▸")
-                        .font(.system(size: 12.5, weight: .bold))
-                        .foregroundStyle(C.orange)
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 14)
-
-                if tailOpen {
-                    Text("这些货一共才卖出这几件，占地方又不赚钱，考虑清掉")
-                        .font(.system(size: 12))
-                        .foregroundStyle(C.sub)
-                        .padding(.top, 6)
-                    ForEach(Array(all.suffix(from: n).enumerated()), id: \.offset) { i, r in
-                        row(n + i + 1, r, strong: false)
-                    }
+                    .padding(.top, 6)
+                let rest = Array(all.suffix(from: keyCount))
+                ForEach(Array(rest.enumerated()), id: \.offset) { i, r in
+                    row(keyCount + i + 1, r, strong: false)
                 }
             }
         }
-        .cardStyle()
     }
 
     private func bar(_ share: Double) -> some View {
@@ -246,34 +259,39 @@ struct AnalyzeScreen: View {
         return n % 2 == 1 ? s[n / 2] : (s[n / 2 - 1] + s[n / 2]) / 2
     }
 
+    private var quadHead: String {
+        "中间线：销量中位数 " + String(Int(medQ.rounded())) + " 件 · 每件赚中位数 " + Money.yuan(medG)
+    }
+
+    private var unknownLine: String? {
+        if unknown.isEmpty { return nil }
+        var names = unknown.prefix(6).map { $0.name }.joined(separator: "、")
+        if unknown.count > 6 { names += " 等" }
+        return String(unknown.count) + " 件没录进价，判断不了：" + names + "（去「仓库管理」补进价）"
+    }
+
     private var quadrantCard: some View {
         let q = quad
         return VStack(alignment: .leading, spacing: 0) {
             Text("四象限：卖得多不多 × 每件赚得厚不厚")
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(C.ink)
-            Text("中间线：销量中位数 " + String(Int(medQ.rounded())) + " 件 · 每件赚中位数 " + Money.yuan(medG))
+            Text(quadHead)
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(C.sub)
                 .padding(.top, 5)
-
             HStack(alignment: .top, spacing: 8) {
                 cell("主力款", "卖得多又赚钱，别断货", q.main, C.green)
                 cell("引流款", "走量但每件赚得薄", q.pull, C.ink)
             }
             .padding(.top, 12)
-
             HStack(alignment: .top, spacing: 8) {
                 cell("利润款", "卖得少但每件赚得多", q.profit, C.orange)
                 cell("该砍的", "又不好卖又不赚钱", q.cut, C.sub)
             }
             .padding(.top, 8)
-
-            if !unknown.isEmpty {
-                Text(String(unknown.count) + " 件没录进价，判断不了："
-                     + unknown.prefix(6).map { $0.name }.joined(separator: "、")
-                     + (unknown.count > 6 ? " 等" : "")
-                     + "（去「仓库管理」补进价）")
+            if let line = unknownLine {
+                Text(line)
                     .font(.system(size: 12))
                     .foregroundStyle(C.orange)
                     .padding(.top, 12)
