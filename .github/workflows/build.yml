@@ -8,7 +8,7 @@ on:
 jobs:
   build:
     # GitHub 提供的 macOS 机器，公开仓库免费
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 40
 
     steps:
