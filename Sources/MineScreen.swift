@@ -141,6 +141,7 @@ struct MineScreen: View {
         case .ext: return "截屏认单"
         case .count: return "扫码盘点"
         case .pwd: return "管理密码"
+        case .ledger: return "共享账本"
         }
     }
 

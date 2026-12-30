@@ -728,8 +728,8 @@ final class Ledger: ObservableObject {
         await MainActor.run { self.busy = true }
         do {
             let st = try await get("/api/state")
-            if let kv = st["kv"] as? [String: Any] {
-                for (k, v) in kv where Ledger.allKeys.contains(k) {
+            if let kvIn = st["kv"] as? [String: Any] {
+                for (k, v) in kvIn where Ledger.allKeys.contains(k) {
                     self.kv[k] = v
                     base[k] = canon(v)
                 }
